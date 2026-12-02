@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <title>Socket.IO клієнт</title>
+  <script src="https://cdn.socket.io/4.8.1/socket.io.min.js"></script>
+</head>
+<body>
+  <input id="message" type="text" placeholder="Повідомлення">
+  <button id="send">Надіслати</button>
+  <ul id="events"></ul>
+
+  <h3>Кімнати</h3>
+  <input id="room" type="text" placeholder="prescription_101">
+  <button id="join">Приєднатися</button>
+  <button id="leave">Вийти</button>
+  <ul id="roomEvents"></ul>
+
+  <h3>SSE</h3>
+  <ul id="sseEvents"></ul>
+
+  <script>
+    const socket = io('http://localhost:3001');
+    const list = document.getElementById('events');
+
+    function addItem(text) {
+      const li = document.createElement('li');
+      li.textContent = text;
+      list.appendChild(li);
+    }
+
+    socket.on('connect', () => addItem(`Підключено: ${socket.id}`));
+    socket.on('pong', (data) => addItem(`pong: ${JSON.stringify(data)}`));
+    socket.on('globalAlert', (data) => addItem(`globalAlert: ${data}`));
+
+    const roomList = document.getElementById('roomEvents');
+
+    function addRoomItem(text) {
+      const li = document.createElement('li');
+      li.textContent = text;
+      roomList.appendChild(li);
+    }
+
+    socket.on('joined', (data) => addRoomItem(`joined: ${JSON.stringify(data)}`));
+    socket.on('left', (data) => addRoomItem(`left: ${JSON.stringify(data)}`));
+    socket.on('prescriptionApproved', (data) => addRoomItem(`prescriptionApproved: ${JSON.stringify(data)}`));
+
+    document.getElementById('join').onclick = () => {
+      socket.emit('joinRoom', { roomId: document.getElementById('room').value });
+    };
+    document.getElementById('leave').onclick = () => {
+      socket.emit('leaveRoom', { roomId: document.getElementById('room').value });
+    };
+
+    const eventSource = new EventSource('http://localhost:3001/notifications/events/stream');
+    eventSource.onmessage = ({ data }) => {
+      const li = document.createElement('li');
+      li.textContent = data;
+      document.getElementById('sseEvents').appendChild(li);
+    };
+
+    document.getElementById('send').onclick = () => {
+      const input = document.getElementById('message');
+      socket.emit('ping', input.value);
+      socket.emit('broadcastNotification', input.value);
+      input.value = '';
+    };
+  </script>
+</body>
+</html>
